@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 散点图数据可视化系统</title>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #0a0a0a;
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* 主容器布局 */
+        #app {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* 3D 画布容器 */
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a0a 100%);
+        }
+
+        #canvas-container canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 控制面板 */
+        #control-panel {
+            width: 320px;
+            background-color: rgba(20, 20, 30, 0.95);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel-section {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 20px;
+        }
+
+        .panel-section:last-child {
+            border-bottom: none;
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #00d4ff;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* 文件上传区域 */
+        .file-upload-area {
+            border: 2px dashed rgba(0, 212, 255, 0.3);
+            border-radius: 8px;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: rgba(0, 212, 255, 0.05);
+        }
+
+        .file-upload-area:hover {
+            border-color: rgba(0, 212, 255, 0.6);
+            background-color: rgba(0, 212, 255, 0.1);
+        }
+
+        .file-upload-area.dragover {
+            border-color: #00d4ff;
+            background-color: rgba(0, 212, 255, 0.15);
+        }
+
+        .file-upload-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .file-upload-text {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        /* 按钮样式 */
+        .btn {
+            width: 100%;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #33ddff, #00aadd);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-group .btn {
+            flex: 1;
+        }
+
+        /* 筛选控件 */
+        .filter-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .filter-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .filter-item:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .filter-checkbox {
+            width: 18px;
+            height: 18px;
+            accent-color: #00d4ff;
+            cursor: pointer;
+        }
+
+        .filter-label {
+            flex: 1;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .filter-count {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        /* 属性映射选择器 */
+        .mapping-select {
+            width: 100%;
+            padding: 8px 12px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            color: #fff;
+            font-size: 13px;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+
+        .mapping-select option {
+            background-color: #1a1a2e;
+            color: #fff;
+        }
+
+        .mapping-label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        /* 数据统计 */
+        .stats-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-item {
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 600;
+            color: #00d4ff;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 4px;
+        }
+
+        /* 详情浮层 */
+        #tooltip {
+            position: absolute;
+            background-color: rgba(20, 20, 30, 0.95);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 8px;
+            padding: 16px;
+            min-width: 200px;
+            max-width: 300px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        #tooltip.visible {
+            opacity: 1;
+        }
+
+        .tooltip-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #00d4ff;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            padding: 4px 0;
+        }
+
+        .tooltip-key {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .tooltip-value {
+            color: rgba(255, 255, 255, 0.9);
+            font-weight: 500;
+        }
+
+        /* 操作提示 */
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            pointer-events: none;
+        }
+
+        .controls-hint-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .controls-hint-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .key {
+            background-color: rgba(255, 255, 255, 0.2);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-family: monospace;
+        }
+
+        /* 加载状态 */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .loading-overlay.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(0, 212, 255, 0.3);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 空状态提示 */
+        .empty-state {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        .empty-state-text {
+            font-size: 14px;
+        }
+
+        /* 滚动条样式 */
+        #control-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #control-panel::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        #control-panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+
+        #control-panel::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* 颜色图例 */
+        .legend-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .legend-gradient {
+            flex: 1;
+            height: 12px;
+            border-radius: 6px;
+            background: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff);
+        }
+
+        .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 3D 画布容器 -->
+        <div id="canvas-container">
+            <div class="empty-state" id="empty-state">
+                <div class="empty-state-icon">📊</div>
+                <div class="empty-state-text">请上传数据文件开始可视化</div>
+            </div>
+            <div class="loading-overlay" id="loading-overlay">
+                <div class="loading-spinner"></div>
+            </div>
+            <div class="controls-hint">
+                <div class="controls-hint-item"><span class="key">左键拖拽</span> 旋转视角</div>
+                <div class="controls-hint-item"><span class="key">滚轮</span> 缩放</div>
+                <div class="controls-hint-item"><span class="key">右键拖拽</span> 平移</div>
+            </div>
+        </div>
+
+        <!-- 控制面板 -->
+        <div id="control-panel">
+            <!-- 数据导入 -->
+            <div class="panel-section">
+                <div class="panel-title">数据导入</div>
+                <div class="file-upload-area" id="file-upload-area">
+                    <div class="file-upload-icon">📁</div>
+                    <div class="file-upload-text">点击或拖拽上传 CSV/JSON 文件</div>
+                </div>
+                <input type="file" id="file-input" accept=".csv,.json">
+            </div>
+
+            <!-- 数据统计 -->
+            <div class="panel-section" id="stats-section" style="display: none;">
+                <div class="panel-title">数据统计</div>
+                <div class="stats-container">
+                    <div class="stat-item">
+                        <div class="stat-value" id="total-count">0</div>
+                        <div class="stat-label">总数据点</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="visible-count">0</div>
+                        <div class="stat-label">可见数据点</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 属性映射 -->
+            <div class="panel-section" id="mapping-section" style="display: none;">
+                <div class="panel-title">属性映射</div>
+                <label class="mapping-label">颜色映射字段</label>
+                <select class="mapping-select" id="color-mapping-select">
+                    <option value="">默认颜色</option>
+                </select>
+                <div class="legend-container" id="color-legend" style="display: none;">
+                    <div class="legend-gradient"></div>
+                </div>
+                <div class="legend-labels" id="color-legend-labels" style="display: none;">
+                    <span id="color-min">Min</span>
+                    <span id="color-max">Max</span>
+                </div>
+
+                <label class="mapping-label">大小映射字段</label>
+                <select class="mapping-select" id="size-mapping-select">
+                    <option value="">默认大小</option>
+                </select>
+            </div>
+
+            <!-- 数据筛选 -->
+            <div class="panel-section" id="filter-section" style="display: none;">
+                <div class="panel-title">数据筛选</div>
+                <div class="filter-container" id="filter-container">
+                    <!-- 动态生成筛选选项 -->
+                </div>
+            </div>
+
+            <!-- 视角控制 -->
+            <div class="panel-section" id="view-section" style="display: none;">
+                <div class="panel-title">视角控制</div>
+                <button class="btn btn-secondary" id="reset-view-btn">
+                    🔄 重置视角
+                </button>
+                <div style="margin-top: 12px;">
+                    <button class="btn btn-secondary" id="save-view-btn">
+                        💾 保存视角
+                    </button>
+                </div>
+                <div style="margin-top: 12px;">
+                    <input type="file" id="load-view-input" accept=".json" style="display: none;">
+                    <button class="btn btn-secondary" id="load-view-btn">
+                        📂 加载视角
+                    </button>
+                </div>
+            </div>
+
+            <!-- 数据导出 -->
+            <div class="panel-section" id="export-section" style="display: none;">
+                <div class="panel-title">数据导出</div>
+                <button class="btn btn-primary" id="export-data-btn">
+                    📥 导出筛选后的数据 (CSV)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 详情浮层 -->
+    <div id="tooltip">
+        <div class="tooltip-title" id="tooltip-title">数据详情</div>
+        <div id="tooltip-content"></div>
+    </div>
+
+    <!-- Three.js 库 -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // ============================================
+        // 全局状态管理
+        // ============================================
+        const AppState = {
+            rawData: [],           // 原始数据
+            filteredData: [],      // 筛选后的数据
+            dataPoints: [],        // 3D场景中的数据点对象
+            categoryField: null,   // 分类字段名
+            numericFields: [],     // 数值字段列表
+            allFields: [],         // 所有字段列表
+            colorMappingField: '', // 颜色映射字段
+            sizeMappingField: '',  // 大小映射字段
+            activeCategories: new Set(), // 激活的分类
+            cameraState: null,     // 相机状态
+            hoveredPoint: null,    // 当前悬停的数据点
+            selectedPoint: null    // 当前选中的数据点
+        };
+
+        // ============================================
+        // 3D 场景管理模块
+        // ============================================
+        class SceneManager {
+            constructor(container) {
+                this.container = container;
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.controls = null;
+                this.pointsGroup = null;
+                this.raycaster = new THREE.Raycaster();
+                this.mouse = new THREE.Vector2();
+                this.pointMeshes = [];
+                
+                this.init();
+            }
+
+            // 初始化 Three.js 场景
+            init() {
+                // 创建场景
+                this.scene = new THREE.Scene();
+                this.scene.fog = new THREE.FogExp2(0x0a0a0a, 0.02);
+
+                // 创建相机
+                const aspect = this.container.clientWidth / this.container.clientHeight;
+                this.camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 1000);
+                this.camera.position.set(15, 15, 15);
+
+                // 创建渲染器
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+                this.renderer.setPixelRatio(window.devicePixelRatio);
+                this.renderer.setClearColor(0x000000, 0);
+                this.container.appendChild(this.renderer.domElement);
+
+                // 创建控制器
+                this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+                this.controls.minDistance = 5;
+                this.controls.maxDistance = 100;
+
+                // 创建坐标轴和网格
+                this.createAxesAndGrid();
+
+                // 创建数据点组
+                this.pointsGroup = new THREE.Group();
+                this.scene.add(this.pointsGroup);
+
+                // 添加光源
+                this.addLights();
+
+                // 绑定事件
+                this.bindEvents();
+
+                // 开始渲染循环
+                this.animate();
+            }
+
+            // 创建坐标轴和网格
+            createAxesAndGrid() {
+                // 创建网格
+                const gridHelper = new THREE.GridHelper(20, 20, 0x333333, 0x222222);
+                this.scene.add(gridHelper);
+
+                // 创建坐标轴
+                const axesHelper = new THREE.AxesHelper(10);
+                this.scene.add(axesHelper);
+
+                // 添加坐标轴标签
+                this.createAxisLabels();
+            }
+
+            // 创建坐标轴标签
+            createAxisLabels() {
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.width = 64;
+                canvas.height = 64;
+
+                const createLabelTexture = (text, color) => {
+                    context.clearRect(0, 0, 64, 64);
+                    context.font = 'bold 32px Arial';
+                    context.fillStyle = color;
+                    context.textAlign = 'center';
+                    context.textBaseline = 'middle';
+                    context.fillText(text, 32, 32);
+                    
+                    const texture = new THREE.CanvasTexture(canvas);
+                    const material = new THREE.SpriteMaterial({ map: texture });
+                    const sprite = new THREE.Sprite(material);
+                    sprite.scale.set(1, 1, 1);
+                    return sprite;
+                };
+
+                const xLabel = createLabelTexture('X', '#ff0000');
+                xLabel.position.set(11, 0, 0);
+                this.scene.add(xLabel);
+
+                const yLabel = createLabelTexture('Y', '#00ff00');
+                yLabel.position.set(0, 11, 0);
+                this.scene.add(yLabel);
+
+                const zLabel = createLabelTexture('Z', '#0000ff');
+                zLabel.position.set(0, 0, 11);
+                this.scene.add(zLabel);
+            }
+
+            // 添加光源
+            addLights() {
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(10, 20, 10);
+                this.scene.add(directionalLight);
+
+                const pointLight = new THREE.PointLight(0x00d4ff, 0.5, 50);
+                pointLight.position.set(-10, 10, -10);
+                this.scene.add(pointLight);
+            }
+
+            // 渲染数据点
+            renderDataPoints(data, colorField, sizeField) {
+                // 清除现有数据点
+                this.clearDataPoints();
+
+                if (data.length === 0) return;
+
+                // 计算数值范围用于映射
+                const ranges = this.calculateRanges(data, colorField, sizeField);
+
+                // 创建数据点
+                data.forEach((item, index) => {
+                    const mesh = this.createPointMesh(item, ranges, colorField, sizeField, index);
+                    this.pointsGroup.add(mesh);
+                    this.pointMeshes.push(mesh);
+                });
+
+                // 调整相机以适应数据
+                this.fitCameraToData(data);
+            }
+
+            // 计算数值范围
+            calculateRanges(data, colorField, sizeField) {
+                const ranges = {};
+                
+                if (colorField && AppState.numericFields.includes(colorField)) {
+                    const values = data.map(d => parseFloat(d[colorField])).filter(v => !isNaN(v));
+                    ranges.color = { min: Math.min(...values), max: Math.max(...values) };
+                }
+                
+                if (sizeField && AppState.numericFields.includes(sizeField)) {
+                    const values = data.map(d => parseFloat(d[sizeField])).filter(v => !isNaN(v));
+                    ranges.size = { min: Math.min(...values), max: Math.max(...values) };
+                }
+
+                return ranges;
+            }
+
+            // 创建单个数据点网格
+            createPointMesh(dataItem, ranges, colorField, sizeField, index) {
+                // 计算位置
+                const x = parseFloat(dataItem.x) || 0;
+                const y = parseFloat(dataItem.y) || 0;
+                const z = parseFloat(dataItem.z) || 0;
+
+                // 计算颜色
+                let color = new THREE.Color(0x00d4ff);
+                if (colorField && ranges.color) {
+                    const value = parseFloat(dataItem[colorField]);
+                    if (!isNaN(value)) {
+                        const normalized = (value - ranges.color.min) / (ranges.color.max - ranges.color.min);
+                        color = this.getHeatmapColor(normalized);
+                    }
+                }
+
+                // 计算大小
+                let size = 0.3;
+                if (sizeField && ranges.size) {
+                    const value = parseFloat(dataItem[sizeField]);
+                    if (!isNaN(value)) {
+                        const normalized = (value - ranges.size.min) / (ranges.size.max - ranges.size.min);
+                        size = 0.15 + normalized * 0.45;
+                    }
+                }
+
+                // 创建球体几何体
+                const geometry = new THREE.SphereGeometry(size, 16, 16);
+                const material = new THREE.MeshPhongMaterial({
+                    color: color,
+                    emissive: color,
+                    emissiveIntensity: 0.3,
+                    shininess: 100
+                });
+
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.set(x, y, z);
+                mesh.userData = { 
+                    data: dataItem, 
+                    index: index,
+                    originalColor: color.clone(),
+                    originalSize: size
+                };
+
+                return mesh;
+            }
+
+            // 获取热力图颜色
+            getHeatmapColor(normalized) {
+                // 从蓝色到红色的渐变
+                const color = new THREE.Color();
+                color.setHSL(0.6 - normalized * 0.6, 1, 0.5);
+                return color;
+            }
+
+            // 清除数据点
+            clearDataPoints() {
+                this.pointMeshes.forEach(mesh => {
+                    mesh.geometry.dispose();
+                    mesh.material.dispose();
+                });
+                this.pointMeshes = [];
+                
+                while (this.pointsGroup.children.length > 0) {
+                    this.pointsGroup.remove(this.pointsGroup.children[0]);
+                }
+            }
+
+            // 调整相机以适应数据
+            fitCameraToData(data) {
+                if (data.length === 0) return;
+
+                const xs = data.map(d => parseFloat(d.x) || 0);
+                const ys = data.map(d => parseFloat(d.y) || 0);
+                const zs = data.map(d => parseFloat(d.z) || 0);
+
+                const centerX = (Math.min(...xs) + Math.max(...xs)) / 2;
+                const centerY = (Math.min(...ys) + Math.max(...ys)) / 2;
+                const centerZ = (Math.min(...zs) + Math.max(...zs)) / 2;
+
+                const maxRange = Math.max(
+                    Math.max(...xs) - Math.min(...xs),
+                    Math.max(...ys) - Math.min(...ys),
+                    Math.max(...zs) - Math.min(...zs)
+                );
+
+                this.controls.target.set(centerX, centerY, centerZ);
+                this.camera.position.set(
+                    centerX + maxRange * 0.8,
+                    centerY + maxRange * 0.8,
+                    centerZ + maxRange * 0.8
+                );
+                this.controls.update();
+            }
+
+            // 重置视角
+            resetView() {
+                if (AppState.filteredData.length > 0) {
+                    this.fitCameraToData(AppState.filteredData);
+                } else {
+                    this.camera.position.set(15, 15, 15);
+                    this.controls.target.set(0, 0, 0);
+                    this.controls.update();
+                }
+            }
+
+            // 获取当前相机状态
+            getCameraState() {
+                return {
+                    position: {
+                        x: this.camera.position.x,
+                        y: this.camera.position.y,
+                        z: this.camera.position.z
+                    },
+                    target: {
+                        x: this.controls.target.x,
+                        y: this.controls.target.y,
+                        z: this.controls.target.z
+                    },
+                    zoom: this.camera.zoom
+                };
+            }
+
+            // 设置相机状态
+            setCameraState(state) {
+                if (!state) return;
+                
+                if (state.position) {
+                    this.camera.position.set(state.position.x, state.position.y, state.position.z);
+                }
+                if (state.target) {
+                    this.controls.target.set(state.target.x, state.target.y, state.target.z);
+                }
+                if (state.zoom) {
+                    this.camera.zoom = state.zoom;
+                    this.camera.updateProjectionMatrix();
+                }
+                this.controls.update();
+            }
+
+            // 高亮数据点
+            highlightPoint(mesh) {
+                if (AppState.hoveredPoint && AppState.hoveredPoint !== mesh) {
+                    AppState.hoveredPoint.material.emissiveIntensity = 0.3;
+                    AppState.hoveredPoint.scale.set(1, 1, 1);
+                }
+                
+                if (mesh) {
+                    mesh.material.emissiveIntensity = 0.8;
+                    mesh.scale.set(1.3, 1.3, 1.3);
+                    AppState.hoveredPoint = mesh;
+                } else {
+                    AppState.hoveredPoint = null;
+                }
+            }
+
+            // 射线检测
+            raycast(clientX, clientY) {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+                this.raycaster.setFromCamera(this.mouse, this.camera);
+                const intersects = this.raycaster.intersectObjects(this.pointMeshes);
+
+                return intersects.length > 0 ? intersects[0].object : null;
+            }
+
+            // 绑定事件
+            bindEvents() {
+                // 窗口大小改变
+                window.addEventListener('resize', () => {
+                    const aspect = this.container.clientWidth / this.container.clientHeight;
+                    this.camera.aspect = aspect;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+                });
+
+                // 鼠标移动（用于悬停检测）
+                this.renderer.domElement.addEventListener('mousemove', (e) => {
+                    const mesh = this.raycast(e.clientX, e.clientY);
+                    this.highlightPoint(mesh);
+                    
+                    if (mesh) {
+                        UIManager.showTooltip(e.clientX, e.clientY, mesh.userData.data);
+                    } else {
+                        UIManager.hideTooltip();
+                    }
+                });
+
+                // 点击（用于选中）
+                this.renderer.domElement.addEventListener('click', (e) => {
+                    const mesh = this.raycast(e.clientX, e.clientY);
+                    if (mesh) {
+                        AppState.selectedPoint = mesh.userData.data;
+                    }
+                });
+            }
+
+            // 动画循环
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                this.controls.update();
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // ============================================
+        // 数据管理模块
+        // ============================================
+        class DataManager {
+            // 解析 CSV 文件
+            static parseCSV(content) {
+                const lines = content.trim().split('\n');
+                if (lines.length < 2) return [];
+
+                const headers = lines[0].split(',').map(h => h.trim());
+                const data = [];
+
+                for (let i = 1; i < lines.length; i++) {
+                    const values = lines[i].split(',');
+                    const item = {};
+                    headers.forEach((header, index) => {
+                        item[header] = values[index] ? values[index].trim() : '';
+                    });
+                    data.push(item);
+                }
+
+                return data;
+            }
+
+            // 解析 JSON 文件
+            static parseJSON(content) {
+                try {
+                    const parsed = JSON.parse(content);
+                    if (Array.isArray(parsed)) {
+                        return parsed;
+                    } else if (parsed.data && Array.isArray(parsed.data)) {
+                        return parsed.data;
+                    }
+                    return [];
+                } catch (e) {
+                    console.error('JSON 解析失败:', e);
+                    return [];
+                }
+            }
+
+            // 分析数据结构
+            static analyzeDataStructure(data) {
+                if (data.length === 0) return;
+
+                const sample = data[0];
+                AppState.allFields = Object.keys(sample);
+                
+                // 识别数值字段
+                AppState.numericFields = AppState.allFields.filter(field => {
+                    const value = sample[field];
+                    return !isNaN(parseFloat(value)) && isFinite(value);
+                });
+
+                // 识别分类字段（非数值且值种类较少的字段）
+                const categoricalCandidates = AppState.allFields.filter(
+                    field => !AppState.numericFields.includes(field) && field !== 'name'
+                );
+
+                // 统计每个候选字段的唯一值数量
+                for (const field of categoricalCandidates) {
+                    const uniqueValues = new Set(data.map(d => d[field])).size;
+                    // 如果唯一值数量适中（2-20个），认为是分类字段
+                    if (uniqueValues >= 2 && uniqueValues <= 20 && !AppState.categoryField) {
+                        AppState.categoryField = field;
+                        break;
+                    }
+                }
+
+                // 如果没有找到合适的分类字段，使用第一个非数值字段
+                if (!AppState.categoryField && categoricalCandidates.length > 0) {
+                    AppState.categoryField = categoricalCandidates[0];
+                }
+            }
+
+            // 获取分类值列表
+            static getCategories(data) {
+                if (!AppState.categoryField) return [];
+                const categories = [...new Set(data.map(d => d[AppState.categoryField]))];
+                return categories.sort();
+            }
+
+            // 筛选数据
+            static filterData() {
+                if (AppState.activeCategories.size === 0) {
+                    AppState.filteredData = AppState.rawData;
+                } else {
+                    AppState.filteredData = AppState.rawData.filter(
+                        item => AppState.activeCategories.has(item[AppState.categoryField])
+                    );
+                }
+                return AppState.filteredData;
+            }
+
+            // 导出 CSV
+            static exportToCSV(data) {
+                if (data.length === 0) return '';
+
+                const headers = Object.keys(data[0]);
+                const csvContent = [
+                    headers.join(','),
+                    ...data.map(row => headers.map(h => row[h]).join(','))
+                ].join('\n');
+
+                return csvContent;
+            }
+        }
+
+        // ============================================
+        // UI 管理模块
+        // ============================================
+        class UIManager {
+            // 显示加载状态
+            static showLoading() {
+                document.getElementById('loading-overlay').classList.add('visible');
+            }
+
+            // 隐藏加载状态
+            static hideLoading() {
+                document.getElementById('loading-overlay').classList.remove('visible');
+            }
+
+            // 更新统计显示
+            static updateStats() {
+                document.getElementById('total-count').textContent = AppState.rawData.length;
+                document.getElementById('visible-count').textContent = AppState.filteredData.length;
+            }
+
+            // 更新属性映射选择器
+            static updateMappingSelectors() {
+                const colorSelect = document.getElementById('color-mapping-select');
+                const sizeSelect = document.getElementById('size-mapping-select');
+
+                // 清空现有选项（保留默认选项）
+                colorSelect.innerHTML = '<option value="">默认颜色</option>';
+                sizeSelect.innerHTML = '<option value="">默认大小</option>';
+
+                // 添加数值字段选项
+                AppState.numericFields.forEach(field => {
+                    if (field !== 'x' && field !== 'y' && field !== 'z') {
+                        colorSelect.innerHTML += `<option value="${field}">${field}</option>`;
+                        sizeSelect.innerHTML += `<option value="${field}">${field}</option>`;
+                    }
+                });
+            }
+
+            // 更新筛选控件
+            static updateFilterControls() {
+                const container = document.getElementById('filter-container');
+                container.innerHTML = '';
+
+                if (!AppState.categoryField) {
+                    container.innerHTML = '<div style="color: rgba(255,255,255,0.5); font-size: 12px;">未检测到分类字段</div>';
+                    return;
+                }
+
+                const categories = DataManager.getCategories(AppState.rawData);
+                const counts = {};
+                AppState.rawData.forEach(item => {
+                    const cat = item[AppState.categoryField];
+                    counts[cat] = (counts[cat] || 0) + 1;
+                });
+
+                // 默认全选
+                if (AppState.activeCategories.size === 0) {
+                    categories.forEach(cat => AppState.activeCategories.add(cat));
+                }
+
+                categories.forEach(category => {
+                    const item = document.createElement('div');
+                    item.className = 'filter-item';
+                    item.innerHTML = `
+                        <input type="checkbox" class="filter-checkbox" 
+                            value="${category}" 
+                            ${AppState.activeCategories.has(category) ? 'checked' : ''}>
+                        <span class="filter-label">${category}</span>
+                        <span class="filter-count">${counts[category] || 0}</span>
+                    `;
+                    
+                    item.querySelector('.filter-checkbox').addEventListener('change', (e) => {
+                        if (e.target.checked) {
+                            AppState.activeCategories.add(category);
+                        } else {
+                            AppState.activeCategories.delete(category);
+                        }
+                        DataManager.filterData();
+                        sceneManager.renderDataPoints(
+                            AppState.filteredData, 
+                            AppState.colorMappingField, 
+                            AppState.sizeMappingField
+                        );
+                        this.updateStats();
+                    });
+
+                    container.appendChild(item);
+                });
+            }
+
+            // 更新图例
+            static updateLegend() {
+                const legend = document.getElementById('color-legend');
+                const labels = document.getElementById('color-legend-labels');
+                
+                if (AppState.colorMappingField) {
+                    legend.style.display = 'flex';
+                    labels.style.display = 'flex';
+                    
+                    const values = AppState.filteredData
+                        .map(d => parseFloat(d[AppState.colorMappingField]))
+                        .filter(v => !isNaN(v));
+                    
+                    if (values.length > 0) {
+                        document.getElementById('color-min').textContent = Math.min(...values).toFixed(2);
+                        document.getElementById('color-max').textContent = Math.max(...values).toFixed(2);
+                    }
+                } else {
+                    legend.style.display = 'none';
+                    labels.style.display = 'none';
+                }
+            }
+
+            // 显示详情浮层
+            static showTooltip(x, y, data) {
+                const tooltip = document.getElementById('tooltip');
+                const content = document.getElementById('tooltip-content');
+                const title = document.getElementById('tooltip-title');
+
+                title.textContent = data.name || `数据点 #${data.id || ''}`;
+                
+                content.innerHTML = Object.entries(data)
+                    .filter(([key]) => key !== 'name' && key !== 'id')
+                    .map(([key, value]) => `
+                        <div class="tooltip-row">
+                            <span class="tooltip-key">${key}:</span>
+                            <span class="tooltip-value">${value}</span>
+                        </div>
+                    `).join('');
+
+                // 计算位置，避免超出屏幕
+                const rect = tooltip.getBoundingClientRect();
+                let left = x + 15;
+                let top = y + 15;
+
+                if (left + 200 > window.innerWidth) {
+                    left = x - 215;
+                }
+                if (top + rect.height > window.innerHeight) {
+                    top = y - rect.height - 10;
+                }
+
+                tooltip.style.left = `${left}px`;
+                tooltip.style.top = `${top}px`;
+                tooltip.classList.add('visible');
+            }
+
+            // 隐藏详情浮层
+            static hideTooltip() {
+                document.getElementById('tooltip').classList.remove('visible');
+            }
+
+            // 显示控制面板各区域
+            static showControlSections() {
+                document.getElementById('empty-state').style.display = 'none';
+                document.getElementById('stats-section').style.display = 'block';
+                document.getElementById('mapping-section').style.display = 'block';
+                document.getElementById('filter-section').style.display = 'block';
+                document.getElementById('view-section').style.display = 'block';
+                document.getElementById('export-section').style.display = 'block';
+            }
+        }
+
+        // ============================================
+        // 文件处理模块
+        // ============================================
+        class FileHandler {
+            // 处理文件上传
+            static handleFile(file) {
+                UIManager.showLoading();
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const content = e.target.result;
+                    const extension = file.name.split('.').pop().toLowerCase();
+
+                    let data = [];
+                    if (extension === 'csv') {
+                        data = DataManager.parseCSV(content);
+                    } else if (extension === 'json') {
+                        data = DataManager.parseJSON(content);
+                    }
+
+                    if (data.length > 0) {
+                        this.processData(data);
+                    } else {
+                        alert('无法解析文件，请检查文件格式');
+                    }
+
+                    UIManager.hideLoading();
+                };
+
+                reader.readAsText(file);
+            }
+
+            // 处理数据
+            static processData(data) {
+                AppState.rawData = data;
+                AppState.filteredData = data;
+                AppState.activeCategories.clear();
+
+                // 分析数据结构
+                DataManager.analyzeDataStructure(data);
+
+                // 更新 UI
+                UIManager.showControlSections();
+                UIManager.updateStats();
+                UIManager.updateMappingSelectors();
+                UIManager.updateFilterControls();
+
+                // 渲染 3D 场景
+                sceneManager.renderDataPoints(data, '', '');
+            }
+
+            // 导出视角状态
+            static exportCameraState() {
+                const state = sceneManager.getCameraState();
+                const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `camera-view-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                
+                URL.revokeObjectURL(url);
+            }
+
+            // 加载视角状态
+            static loadCameraState(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const state = JSON.parse(e.target.result);
+                        sceneManager.setCameraState(state);
+                    } catch (err) {
+                        alert('无效的视角文件');
+                    }
+                };
+                reader.readAsText(file);
+            }
+
+            // 导出筛选后的数据
+            static exportFilteredData() {
+                if (AppState.filteredData.length === 0) {
+                    alert('没有可导出的数据');
+                    return;
+                }
+
+                const csv = DataManager.exportToCSV(AppState.filteredData);
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `filtered-data-${new Date().toISOString().slice(0, 10)}.csv`;
+                a.click();
+                
+                URL.revokeObjectURL(url);
+            }
+        }
+
+        // ============================================
+        // 初始化应用
+        // ============================================
+        let sceneManager;
+
+        function initApp() {
+            // 初始化 3D 场景
+            const container = document.getElementById('canvas-container');
+            sceneManager = new SceneManager(container);
+
+            // 绑定文件上传事件
+            const fileInput = document.getElementById('file-input');
+            const uploadArea = document.getElementById('file-upload-area');
+
+            uploadArea.addEventListener('click', () => fileInput.click());
+            
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    FileHandler.handleFile(files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    FileHandler.handleFile(e.target.files[0]);
+                }
+            });
+
+            // 绑定属性映射事件
+            document.getElementById('color-mapping-select').addEventListener('change', (e) => {
+                AppState.colorMappingField = e.target.value;
+                sceneManager.renderDataPoints(
+                    AppState.filteredData, 
+                    AppState.colorMappingField, 
+                    AppState.sizeMappingField
+                );
+                UIManager.updateLegend();
+            });
+
+            document.getElementById('size-mapping-select').addEventListener('change', (e) => {
+                AppState.sizeMappingField = e.target.value;
+                sceneManager.renderDataPoints(
+                    AppState.filteredData, 
+                    AppState.colorMappingField, 
+                    AppState.sizeMappingField
+                );
+            });
+
+            // 绑定视角控制事件
+            document.getElementById('reset-view-btn').addEventListener('click', () => {
+                sceneManager.resetView();
+            });
+
+            document.getElementById('save-view-btn').addEventListener('click', () => {
+                FileHandler.exportCameraState();
+            });
+
+            document.getElementById('load-view-btn').addEventListener('click', () => {
+                document.getElementById('load-view-input').click();
+            });
+
+            document.getElementById('load-view-input').addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    FileHandler.loadCameraState(e.target.files[0]);
+                }
+            });
+
+            // 绑定数据导出事件
+            document.getElementById('export-data-btn').addEventListener('click', () => {
+                FileHandler.exportFilteredData();
+            });
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
