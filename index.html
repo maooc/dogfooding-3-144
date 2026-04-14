@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 散点图数据可视化系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            background: #1a1a2e;
+            color: #fff;
+        }
+
+        #controlPanel {
+            width: 320px;
+            background: #16213e;
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 1px solid #0f3460;
+        }
+
+        #controlPanel::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #controlPanel::-webkit-scrollbar-thumb {
+            background: #e94560;
+            border-radius: 3px;
+        }
+
+        #sceneContainer {
+            flex: 1;
+            position: relative;
+        }
+
+        #sceneCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .panel-section {
+            margin-bottom: 24px;
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #e94560;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 8px;
+        }
+
+        .btn-primary {
+            background: #e94560;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background: #ff6b81;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: #0f3460;
+            color: #fff;
+            border: 1px solid #e94560;
+        }
+
+        .btn-secondary:hover {
+            background: #1a4a8a;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: block;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .select-wrapper {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            color: #a0a0a0;
+            margin-bottom: 6px;
+        }
+
+        select, input[type="file"] {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #0f3460;
+            border-radius: 6px;
+            background: #1a1a2e;
+            color: #fff;
+            font-size: 13px;
+            outline: none;
+        }
+
+        select:focus {
+            border-color: #e94560;
+        }
+
+        .filter-group {
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 8px 0;
+        }
+
+        .filter-item {
+            display: flex;
+            align-items: center;
+            padding: 6px 0;
+            font-size: 13px;
+        }
+
+        .filter-item input[type="checkbox"] {
+            margin-right: 10px;
+            width: 16px;
+            height: 16px;
+            accent-color: #e94560;
+        }
+
+        #tooltip {
+            position: absolute;
+            background: rgba(22, 33, 62, 0.95);
+            border: 1px solid #e94560;
+            border-radius: 8px;
+            padding: 12px 16px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            max-width: 280px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        #tooltip h4 {
+            color: #e94560;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        #tooltip p {
+            font-size: 12px;
+            margin: 4px 0;
+            color: #ccc;
+        }
+
+        #tooltip p strong {
+            color: #fff;
+        }
+
+        .axis-helper {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 120px;
+            height: 120px;
+            pointer-events: none;
+        }
+
+        .status-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(22, 33, 62, 0.9);
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            border: 1px solid #0f3460;
+        }
+
+        .status-bar span {
+            color: #e94560;
+            font-weight: 600;
+        }
+
+        .empty-state {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #666;
+        }
+
+        .empty-state h3 {
+            font-size: 24px;
+            margin-bottom: 12px;
+            color: #888;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-group .btn {
+            flex: 1;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px solid #0f3460;
+            margin: 16px 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="controlPanel">
+        <div class="panel-section">
+            <h2 style="margin-bottom: 20px; font-size: 20px;">📊 3D 散点图</h2>
+        </div>
+
+        <div class="panel-section">
+            <div class="panel-title">数据导入</div>
+            <div class="file-input-wrapper">
+                <button class="btn btn-primary">选择 CSV/JSON 文件</button>
+                <input type="file" id="fileInput" accept=".csv,.json">
+            </div>
+        </div>
+
+        <hr>
+
+        <div class="panel-section" id="mappingSection" style="display: none;">
+            <div class="panel-title">属性映射</div>
+            <div class="select-wrapper">
+                <label>X 轴字段</label>
+                <select id="xField"></select>
+            </div>
+            <div class="select-wrapper">
+                <label>Y 轴字段</label>
+                <select id="yField"></select>
+            </div>
+            <div class="select-wrapper">
+                <label>Z 轴字段</label>
+                <select id="zField"></select>
+            </div>
+            <div class="select-wrapper">
+                <label>颜色映射字段</label>
+                <select id="colorField"></select>
+            </div>
+            <div class="select-wrapper">
+                <label>大小映射字段</label>
+                <select id="sizeField"></select>
+            </div>
+            <div class="select-wrapper">
+                <label>分类筛选字段</label>
+                <select id="categoryField"></select>
+            </div>
+            <button class="btn btn-primary" id="applyMapping">应用映射并渲染</button>
+        </div>
+
+        <hr>
+
+        <div class="panel-section" id="filterSection" style="display: none;">
+            <div class="panel-title">数据筛选</div>
+            <div id="filterContainer" class="filter-group"></div>
+        </div>
+
+        <hr>
+
+        <div class="panel-section">
+            <div class="panel-title">视角控制</div>
+            <div class="btn-group">
+                <button class="btn btn-secondary" id="resetView">重置视角</button>
+            </div>
+            <div class="btn-group" style="margin-top: 8px;">
+                <button class="btn btn-secondary" id="exportView">导出视角</button>
+                <div class="file-input-wrapper">
+                    <button class="btn btn-secondary" style="margin-bottom: 0;">加载视角</button>
+                    <input type="file" id="viewInput" accept=".json">
+                </div>
+            </div>
+        </div>
+
+        <hr>
+
+        <div class="panel-section">
+            <div class="panel-title">数据导出</div>
+            <button class="btn btn-secondary" id="exportData">导出筛选后数据</button>
+        </div>
+    </div>
+
+    <div id="sceneContainer">
+        <canvas id="sceneCanvas"></canvas>
+        <div class="status-bar">数据点: <span id="pointCount">0</span></div>
+        <div id="tooltip"></div>
+        <div id="emptyState" class="empty-state">
+            <h3>暂无数据</h3>
+            <p>请上传 CSV 或 JSON 文件开始可视化</p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // ==================== 全局变量 ====================
+        let scene, camera, renderer, controls;
+        let rawData = [];
+        let pointCloud = null;
+        let dataPoints = [];
+        let raycaster, mouse;
+        let currentMapping = {};
+        let defaultCameraPosition, defaultCameraTarget;
+
+        // 颜色调色板
+        const colorPalette = [
+            0xe94560, 0x00d9ff, 0xffd93d, 0x6bcb77,
+            0x845ec2, 0xff6f9e, 0x4d96ff, 0xff9672
+        ];
+
+        // ==================== 初始化 Three.js 场景 ====================
+        function initThreeJS() {
+            const container = document.getElementById('sceneContainer');
+            const canvas = document.getElementById('sceneCanvas');
+
+            // 创建场景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a2e);
+
+            // 创建相机
+            camera = new THREE.PerspectiveCamera(
+                60,
+                container.clientWidth / container.clientHeight,
+                0.1,
+                1000
+            );
+            camera.position.set(50, 50, 50);
+            defaultCameraPosition = camera.position.clone();
+            defaultCameraTarget = new THREE.Vector3(0, 0, 0);
+
+            // 创建渲染器
+            renderer = new THREE.WebGLRenderer({
+                canvas: canvas,
+                antialias: true
+            });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            // 创建轨道控制器
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.target.set(0, 0, 0);
+
+            // 添加环境光
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            // 添加方向光
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 50, 50);
+            scene.add(directionalLight);
+
+            // 添加坐标轴辅助线
+            const axesHelper = new THREE.AxesHelper(30);
+            scene.add(axesHelper);
+
+            // 添加网格
+            const gridHelper = new THREE.GridHelper(100, 20, 0x444444, 0x333333);
+            scene.add(gridHelper);
+
+            // 初始化射线检测
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // 窗口大小调整
+            window.addEventListener('resize', onWindowResize);
+
+            // 开始动画循环
+            animate();
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('sceneContainer');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // ==================== 数据导入与解析 ====================
+        function parseCSV(csvText) {
+            const lines = csvText.trim().split('\n');
+            const headers = lines[0].split(',').map(h => h.trim());
+            const data = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',').map(v => v.trim());
+                const row = {};
+                headers.forEach((header, index) => {
+                    const value = values[index];
+                    row[header] = isNaN(value) ? value : parseFloat(value);
+                });
+                data.push(row);
+            }
+            return data;
+        }
+
+        function parseJSON(jsonText) {
+            return JSON.parse(jsonText);
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                
+                if (file.name.endsWith('.csv')) {
+                    rawData = parseCSV(content);
+                } else if (file.name.endsWith('.json')) {
+                    rawData = parseJSON(content);
+                }
+
+                console.log('加载数据成功，共 ' + rawData.length + ' 条');
+                initFieldSelectors();
+                document.getElementById('mappingSection').style.display = 'block';
+                document.getElementById('emptyState').style.display = 'none';
+            };
+            reader.readAsText(file);
+        }
+
+        function initFieldSelectors() {
+            if (rawData.length === 0) return;
+
+            const fields = Object.keys(rawData[0]);
+            const numericFields = fields.filter(f => {
+                return rawData.every(row => typeof row[f] === 'number');
+            });
+
+            const allSelects = ['xField', 'yField', 'zField', 'colorField', 'sizeField', 'categoryField'];
+            
+            allSelects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                select.innerHTML = '';
+                
+                const options = ['colorField', 'sizeField', 'categoryField'].includes(selectId) 
+                    ? fields : numericFields;
+                
+                options.forEach(field => {
+                    const option = document.createElement('option');
+                    option.value = field;
+                    option.textContent = field;
+                    select.appendChild(option);
+                });
+
+                if (selectId === 'xField' && numericFields.length > 0) select.value = numericFields[0];
+                if (selectId === 'yField' && numericFields.length > 1) select.value = numericFields[1];
+                if (selectId === 'zField' && numericFields.length > 2) select.value = numericFields[2];
+            });
+        }
+
+        // ==================== 3D 散点图渲染 ====================
+        function renderScatterPlot() {
+            if (rawData.length === 0) return;
+
+            if (pointCloud) {
+                scene.remove(pointCloud);
+                dataPoints.forEach(p => scene.remove(p));
+            }
+            dataPoints = [];
+
+            currentMapping = {
+                x: document.getElementById('xField').value,
+                y: document.getElementById('yField').value,
+                z: document.getElementById('zField').value,
+                color: document.getElementById('colorField').value,
+                size: document.getElementById('sizeField').value,
+                category: document.getElementById('categoryField').value
+            };
+
+            const xValues = rawData.map(d => d[currentMapping.x]);
+            const yValues = rawData.map(d => d[currentMapping.y]);
+            const zValues = rawData.map(d => d[currentMapping.z]);
+            const sizeValues = rawData.map(d => d[currentMapping.size]);
+
+            const xMin = Math.min(...xValues), xMax = Math.max(...xValues);
+            const yMin = Math.min(...yValues), yMax = Math.max(...yValues);
+            const zMin = Math.min(...zValues), zMax = Math.max(...zValues);
+            const sizeMin = Math.min(...sizeValues), sizeMax = Math.max(...sizeValues);
+
+            const categories = [...new Set(rawData.map(d => d[currentMapping.category]))];
+
+            rawData.forEach((data, index) => {
+                const x = normalize(data[currentMapping.x], xMin, xMax, -30, 30);
+                const y = normalize(data[currentMapping.y], yMin, yMax, -30, 30);
+                const z = normalize(data[currentMapping.z], zMin, zMax, -30, 30);
+                const size = normalize(data[currentMapping.size], sizeMin, sizeMax, 0.3, 1.5);
+
+                const categoryIndex = categories.indexOf(data[currentMapping.category]);
+                const color = colorPalette[categoryIndex % colorPalette.length];
+
+                const geometry = new THREE.SphereGeometry(size, 16, 16);
+                const material = new THREE.MeshLambertMaterial({ color: color });
+                const sphere = new THREE.Mesh(geometry, material);
+                
+                sphere.position.set(x, y, z);
+                sphere.userData = { 
+                    originalData: data,
+                    category: data[currentMapping.category],
+                    index: index
+                };
+
+                scene.add(sphere);
+                dataPoints.push(sphere);
+            });
+
+            document.getElementById('pointCount').textContent = dataPoints.length;
+            
+            initFilters();
+            document.getElementById('filterSection').style.display = 'block';
+
+            resetView();
+        }
+
+        function normalize(value, min, max, newMin, newMax) {
+            if (min === max) return (newMin + newMax) / 2;
+            return ((value - min) / (max - min)) * (newMax - newMin) + newMin;
+        }
+
+        // ==================== 数据筛选 ====================
+        function initFilters() {
+            const container = document.getElementById('filterContainer');
+            container.innerHTML = '';
+
+            const categories = [...new Set(rawData.map(d => d[currentMapping.category]))];
+
+            categories.forEach(category => {
+                const div = document.createElement('div');
+                div.className = 'filter-item';
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = true;
+                checkbox.value = category;
+                checkbox.addEventListener('change', applyFilters);
+
+                const label = document.createElement('label');
+                label.textContent = category;
+                label.style.margin = '0';
+
+                div.appendChild(checkbox);
+                div.appendChild(label);
+                container.appendChild(div);
+            });
+        }
+
+        function applyFilters() {
+            const checkboxes = document.querySelectorAll('#filterContainer input[type="checkbox"]');
+            const selectedCategories = new Set();
+            
+            checkboxes.forEach(cb => {
+                if (cb.checked) selectedCategories.add(cb.value);
+            });
+
+            let visibleCount = 0;
+            dataPoints.forEach(point => {
+                const visible = selectedCategories.has(point.userData.category);
+                point.visible = visible;
+                if (visible) visibleCount++;
+            });
+
+            document.getElementById('pointCount').textContent = visibleCount;
+        }
+
+        // ==================== 交互与详情展示 ====================
+        function initInteraction() {
+            const canvas = document.getElementById('sceneCanvas');
+            const tooltip = document.getElementById('tooltip');
+
+            canvas.addEventListener('mousemove', function(event) {
+                const rect = canvas.getBoundingClientRect();
+                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(dataPoints.filter(p => p.visible));
+
+                if (intersects.length > 0) {
+                    const point = intersects[0].object;
+                    showTooltip(point.userData.originalData, event.clientX, event.clientY);
+                    canvas.style.cursor = 'pointer';
+                } else {
+                    hideTooltip();
+                    canvas.style.cursor = 'grab';
+                }
+            });
+
+            canvas.addEventListener('click', function(event) {
+                const rect = canvas.getBoundingClientRect();
+                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(dataPoints.filter(p => p.visible));
+
+                if (intersects.length > 0) {
+                    const point = intersects[0].object;
+                    showTooltip(point.userData.originalData, event.clientX, event.clientY, true);
+                }
+            });
+        }
+
+        function showTooltip(data, x, y, sticky = false) {
+            const tooltip = document.getElementById('tooltip');
+            let html = '<h4>数据详情</h4>';
+            
+            for (const [key, value] of Object.entries(data)) {
+                html += `<p><strong>${key}:</strong> ${typeof value === 'number' ? value.toFixed(4) : value}</p>`;
+            }
+            
+            tooltip.innerHTML = html;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (x + 15) + 'px';
+            tooltip.style.top = (y + 15) + 'px';
+        }
+
+        function hideTooltip() {
+            document.getElementById('tooltip').style.display = 'none';
+        }
+
+        // ==================== 视角控制 ====================
+        function resetView() {
+            controls.target.copy(defaultCameraTarget);
+            camera.position.copy(defaultCameraPosition);
+            controls.update();
+        }
+
+        function exportView() {
+            const viewState = {
+                cameraPosition: {
+                    x: camera.position.x,
+                    y: camera.position.y,
+                    z: camera.position.z
+                },
+                target: {
+                    x: controls.target.x,
+                    y: controls.target.y,
+                    z: controls.target.z
+                }
+            };
+
+            const blob = new Blob([JSON.stringify(viewState, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'view-state.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function loadView(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const viewState = JSON.parse(e.target.result);
+                
+                camera.position.set(
+                    viewState.cameraPosition.x,
+                    viewState.cameraPosition.y,
+                    viewState.cameraPosition.z
+                );
+                controls.target.set(
+                    viewState.target.x,
+                    viewState.target.y,
+                    viewState.target.z
+                );
+                controls.update();
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ==================== 数据导出 ====================
+        function exportFilteredData() {
+            const visiblePoints = dataPoints.filter(p => p.visible);
+            if (visiblePoints.length === 0) {
+                alert('没有可见的数据点可导出');
+                return;
+            }
+
+            const exportData = visiblePoints.map(p => p.userData.originalData);
+            const headers = Object.keys(exportData[0]);
+            
+            let csvContent = headers.join(',') + '\n';
+            exportData.forEach(row => {
+                const values = headers.map(h => {
+                    const value = row[h];
+                    return typeof value === 'string' ? `"${value}"` : value;
+                });
+                csvContent += values.join(',') + '\n';
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'filtered-data.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // ==================== 事件绑定 ====================
+        function initEvents() {
+            document.getElementById('fileInput').addEventListener('change', handleFileUpload);
+            document.getElementById('applyMapping').addEventListener('click', renderScatterPlot);
+            document.getElementById('resetView').addEventListener('click', resetView);
+            document.getElementById('exportView').addEventListener('click', exportView);
+            document.getElementById('viewInput').addEventListener('change', loadView);
+            document.getElementById('exportData').addEventListener('click', exportFilteredData);
+        }
+
+        // ==================== 程序入口 ====================
+        function init() {
+            initThreeJS();
+            initEvents();
+            initInteraction();
+            console.log('3D 散点图系统初始化完成');
+        }
+
+        init();
+    </script>
+</body>
+</html>
